@@ -62,14 +62,14 @@ class TrafficViolationPipeline:
     
     def detect_vehicles(self, image):
         """
-        Detect vehicles using BDD100K or UVH model.
-        Switches to UVH if 3-wheeler detected.
-        
-        Args:
-            image: Preprocessed image
-        
-        Returns:
-            List of vehicle detections [{"box": [x1,y1,x2,y2], "class": "car", "confidence": 0.9}, ...]
+            Detect vehicles using BDD100K or UVH model.
+            Switches to UVH if specific vehicles (3-wheeler, mini-bus, tempo traveller) are detected.
+
+            Args:
+                image: Preprocessed image
+
+            Returns:
+                List of vehicle detections [{"box": [x1,y1,x2,y2], "class": "car", "confidence": 0.9}, ...]
         """
         try:
             # Run BDD100K first
@@ -80,10 +80,10 @@ class TrafficViolationPipeline:
                 imgsz=Config.MODEL_INPUT_SIZE,
                 verbose=False
             )
-            
+
             detections = []
             class_labels = []
-            
+
             if results and len(results) > 0:
                 for result in results:
                     if result.boxes is not None and len(result.boxes) > 0:
@@ -91,49 +91,63 @@ class TrafficViolationPipeline:
                             x1, y1, x2, y2 = box.xyxy[0].cpu().numpy()
                             class_id = int(box.cls.cpu().numpy()[0])
                             confidence = float(box.conf.cpu().numpy()[0])
-                            
+
                             # Get class name from model
                             class_name = result.names.get(class_id, f"class_{class_id}")
                             class_labels.append(class_name)
-                            
+
                             detections.append({
                                 "box": [float(x1), float(y1), float(x2), float(y2)],
                                 "class": class_name,
                                 "class_id": class_id,
                                 "confidence": confidence
                             })
-            
-            # Check if 3-wheeler detected
-            if detect_3wheeler(detections, class_labels):
-                print("3-wheeler detected, switching to UVH model...")
-                model = self.model_manager.load_uvh()
-                results = model.predict(
-                    image,
-                    conf=Config.CONFIDENCE_THRESHOLDS["uvh"],
-                    imgsz=Config.MODEL_INPUT_SIZE,
-                    verbose=False
-                )
-                
-                detections = []
-                if results and len(results) > 0:
-                    for result in results:
-                        if result.boxes is not None and len(result.boxes) > 0:
-                            for box in result.boxes:
-                                x1, y1, x2, y2 = box.xyxy[0].cpu().numpy()
-                                class_id = int(box.cls.cpu().numpy()[0])
-                                confidence = float(box.conf.cpu().numpy()[0])
-                                
-                                class_name = result.names.get(class_id, f"class_{class_id}")
-                                
-                                detections.append({
-                                    "box": [float(x1), float(y1), float(x2), float(y2)],
-                                    "class": class_name,
-                                    "class_id": class_id,
-                                    "confidence": confidence
-                                })
+
+            # # Check if specific vehicles are detected that require the UVH model
+            # switch_to_uvh = False
+            # # First, check if a 3-wheeler (or similar) is detected using the utility function
+            # if detect_3wheeler(detections, class_labels): # This relies on Config.THREEWHEELER_CLASSES in utils.py
+            #     switch_to_uvh = True
+            #     print("3-wheeler detected, switching to UVH model...")
+            # else:
+            #     # Then, check for mini-bus and tempo traveller directly from BDD100K detections
+            #     for detection in detections:
+            #         if detection.get("class", "").lower() in Config.UVH_TRIGGER_VEHICLES:
+            #             switch_to_uvh = True
+            #             print(f"'{detection.get('class')}' detected, switching to UVH model...")
+            #             break # Exit loop once a trigger is found
+
+            # # If any of the trigger conditions are met, reload and run the UVH model
+            # if switch_to_uvh:
+            #     model = self.model_manager.load_uvh()
+            #     results = model.predict(
+            #         image,
+            #         conf=Config.CONFIDENCE_THRESHOLDS["uvh"],
+            #         imgsz=Config.MODEL_INPUT_SIZE,
+            #         verbose=False
+            #     )
+
+            #     detections = [] # Reset detections to store UVH model results
+            #     if results and len(results) > 0:
+            #         for result in results:
+            #             if result.boxes is not None and len(result.boxes) > 0:
+            #                 for box in result.boxes:
+            #                     x1, y1, x2, y2 = box.xyxy[0].cpu().numpy()
+            #                     class_id = int(box.cls.cpu().numpy()[0])
+            #                     confidence = float(box.conf.cpu().numpy()[0])
+
+            #                     class_name = result.names.get(class_id, f"class_{class_id}")
+
+            #                     detections.append({
+            #                         "box": [float(x1), float(y1), float(x2), float(y2)],
+            #                         "class": class_name,
+            #                         "class_id": class_id,
+            #                         "confidence": confidence
+            #                     })
+
             
             return detections
-        
+
         except Exception as e:
             print(f"Error detecting vehicles: {e}")
             return []
@@ -158,8 +172,8 @@ class TrafficViolationPipeline:
                 verbose=False
             )
             # results = model(image)[0]
-            print("printing no of license plates recognized: ")
-            print(len(results))
+            # print("printing no of license plates recognized: ")
+            # print(len(results))
             
             if results and len(results) > 0:
                 for result in results:
@@ -173,7 +187,7 @@ class TrafficViolationPipeline:
                                 "confidence": confidence,
                                 "vehicle_idx": None  # Global detection mode unlinked from standard indexes
                             })
-            print("working")
+            
             return plate_detections
         except Exception as e:
             print(f"Error detecting license plates globally: {e}")
@@ -194,129 +208,200 @@ class TrafficViolationPipeline:
             List of plate texts [{"box": [...], "text": "AB1234CD", "confidence": 0.92}, ...]
         """
         try:
-            print("working")
+            
             plate_text = self.ocr_processor.extract_plate_text(image, plate_boxes)
-            print(plate_text)
+            
             return plate_text
         except Exception as e:
             print(f"Error extracting plate text: {e}")
             return []
     
-    # ============ METHOD 6: DETECT VIOLATIONS ============
+    # # ============ METHOD 6: DETECT VIOLATIONS ============
     
-    def detect_violations(self, image, vehicle_boxes):
+    # def detect_violations(self, image, vehicle_boxes):
+    #     """
+    #     Detect traffic violations: helmet non-compliance, seatbelt non-compliance.
+    #     Filters for violation classes only.
+        
+    #     Args:
+    #         image: Original image
+    #         vehicle_boxes: List of vehicle bounding boxes with class info
+        
+    #     Returns:
+    #         List of violations [{"type": "no_helmet", "box": [...], "confidence": 0.87, "vehicle_class": "motorcycle"}, ...]
+    #     """
+    #     violations = []
+        
+    #     for vehicle_idx, vehicle_box in enumerate(vehicle_boxes):
+    #         try:
+    #             vehicle_class = vehicle_box.get("class", "").lower()
+    #             box = vehicle_box.get("box")
+                
+    #             if not box or len(box) < 4:
+    #                 continue
+                
+    #             x1, y1, x2, y2 = int(box[0]), int(box[1]), int(box[2]), int(box[3])
+                
+    #             # Crop vehicle region
+    #             vehicle_crop = image[y1:y2, x1:x2]
+                
+    #             if vehicle_crop.size == 0:
+    #                 continue
+                
+    #             # ===== CHECK HELMET FOR 2-WHEELERS =====
+    #             if vehicle_class in ["motorcycle", "two_wheeler", "bike"]:
+    #                 try:
+    #                     model = self.model_manager.load_helmet()
+    #                     results = model.predict(
+    #                         vehicle_crop,
+    #                         conf=Config.CONFIDENCE_THRESHOLDS["helmet"],
+    #                         # imgsz=Config.MODEL_INPUT_SIZE,
+    #                         verbose=False
+    #                     )
+                        
+    #                     if results and len(results) > 0:
+    #                         for result in results:
+    #                             if result.boxes is not None and len(result.boxes) > 0:
+    #                                 for box_obj in result.boxes:
+    #                                     class_id = int(box_obj.cls.cpu().numpy()[0])
+    #                                     class_name = result.names.get(class_id, f"class_{class_id}")
+    #                                     confidence = float(box_obj.conf.cpu().numpy()[0])
+                                        
+    #                                     # Filter for violation class only
+    #                                     if class_name.lower() == Config.VIOLATION_CLASSES["helmet"].lower():
+    #                                         hx1, hy1, hx2, hy2 = box_obj.xyxy[0].cpu().numpy()
+                                            
+    #                                         # Denormalize back to original image
+    #                                         abs_hx1 = x1 + int(hx1)
+    #                                         abs_hy1 = y1 + int(hy1)
+    #                                         abs_hx2 = x1 + int(hx2)
+    #                                         abs_hy2 = y1 + int(hy2)
+                                            
+    #                                         violations.append({
+    #                                             "type": "no_helmet",
+    #                                             "box": [float(abs_hx1), float(abs_hy1), float(abs_hx2), float(abs_hy2)],
+    #                                             "confidence": confidence,
+    #                                             "vehicle_class": vehicle_class,
+    #                                             "vehicle_idx": vehicle_idx
+    #                                         })
+                    
+    #                 except Exception as e:
+    #                     continue
+                
+    #             # ===== CHECK SEATBELT FOR CARS/TRUCKS =====
+    #             if vehicle_class in ["car", "truck"]:
+    #                 try:
+    #                     model = self.model_manager.load_seatbelt()
+    #                     results = model.predict(
+    #                         vehicle_crop,
+    #                         conf=Config.CONFIDENCE_THRESHOLDS["seatbelt"],
+    #                         # imgsz=Config.MODEL_INPUT_SIZE,
+    #                         verbose=False
+    #                     )
+                        
+    #                     if results and len(results) > 0:
+    #                         for result in results:
+    #                             if result.boxes is not None and len(result.boxes) > 0:
+    #                                 for box_obj in result.boxes:
+    #                                     class_id = int(box_obj.cls.cpu().numpy()[0])
+    #                                     class_name = result.names.get(class_id, f"class_{class_id}")
+    #                                     confidence = float(box_obj.conf.cpu().numpy()[0])
+                                        
+    #                                     # Filter for violation class only
+    #                                     if class_name.lower() == Config.VIOLATION_CLASSES["seatbelt"].lower():
+    #                                         sx1, sy1, sx2, sy2 = box_obj.xyxy[0].cpu().numpy()
+                                            
+    #                                         # Denormalize back to original image
+    #                                         abs_sx1 = x1 + int(sx1)
+    #                                         abs_sy1 = y1 + int(sy1)
+    #                                         abs_sx2 = x1 + int(sx2)
+    #                                         abs_sy2 = y1 + int(sy2)
+                                            
+    #                                         violations.append({
+    #                                             "type": "no_seatbelt",
+    #                                             "box": [float(abs_sx1), float(abs_sy1), float(abs_sx2), float(abs_sy2)],
+    #                                             "confidence": confidence,
+    #                                             "vehicle_class": vehicle_class,
+    #                                             "vehicle_idx": vehicle_idx
+    #                                         })
+                    
+    #                 except Exception as e:
+    #                     continue
+            
+    #         except Exception as e:
+    #             continue
+    #     print("violations is working")
+    #     print(f"detected violation: {violations}")
+    #     return violations
+    def detect_violations(self, image, vehicle_boxes=None):
         """
-        Detect traffic violations: helmet non-compliance, seatbelt non-compliance.
-        Filters for violation classes only.
-        
-        Args:
-            image: Original image
-            vehicle_boxes: List of vehicle bounding boxes with class info
-        
-        Returns:
-            List of violations [{"type": "no_helmet", "box": [...], "confidence": 0.87, "vehicle_class": "motorcycle"}, ...]
+        Detect traffic violations globally across the entire original frame.
+        Cropping and vehicle-class prerequisites have been removed.
         """
         violations = []
         
-        for vehicle_idx, vehicle_box in enumerate(vehicle_boxes):
-            try:
-                vehicle_class = vehicle_box.get("class", "").lower()
-                box = vehicle_box.get("box")
-                
-                if not box or len(box) < 4:
-                    continue
-                
-                x1, y1, x2, y2 = int(box[0]), int(box[1]), int(box[2]), int(box[3])
-                
-                # Crop vehicle region
-                vehicle_crop = image[y1:y2, x1:x2]
-                
-                if vehicle_crop.size == 0:
-                    continue
-                
-                # ===== CHECK HELMET FOR 2-WHEELERS =====
-                if vehicle_class in ["motorcycle", "two_wheeler", "bike"]:
-                    try:
-                        model = self.model_manager.load_helmet()
-                        results = model.predict(
-                            vehicle_crop,
-                            conf=Config.CONFIDENCE_THRESHOLDS["helmet"],
-                            imgsz=Config.MODEL_INPUT_SIZE,
-                            verbose=False
-                        )
-                        
-                        if results and len(results) > 0:
-                            for result in results:
-                                if result.boxes is not None and len(result.boxes) > 0:
-                                    for box_obj in result.boxes:
-                                        class_id = int(box_obj.cls.cpu().numpy()[0])
-                                        class_name = result.names.get(class_id, f"class_{class_id}")
-                                        confidence = float(box_obj.conf.cpu().numpy()[0])
-                                        
-                                        # Filter for violation class only
-                                        if class_name.lower() == Config.VIOLATION_CLASSES["helmet"].lower():
-                                            hx1, hy1, hx2, hy2 = box_obj.xyxy[0].cpu().numpy()
-                                            
-                                            # Denormalize back to original image
-                                            abs_hx1 = x1 + int(hx1)
-                                            abs_hy1 = y1 + int(hy1)
-                                            abs_hx2 = x1 + int(hx2)
-                                            abs_hy2 = y1 + int(hy2)
-                                            
-                                            violations.append({
-                                                "type": "no_helmet",
-                                                "box": [float(abs_hx1), float(abs_hy1), float(abs_hx2), float(abs_hy2)],
-                                                "confidence": confidence,
-                                                "vehicle_class": vehicle_class,
-                                                "vehicle_idx": vehicle_idx
-                                            })
-                    
-                    except Exception as e:
-                        continue
-                
-                # ===== CHECK SEATBELT FOR CARS/TRUCKS =====
-                if vehicle_class in ["car", "truck"]:
-                    try:
-                        model = self.model_manager.load_seatbelt()
-                        results = model.predict(
-                            vehicle_crop,
-                            conf=Config.CONFIDENCE_THRESHOLDS["seatbelt"],
-                            imgsz=Config.MODEL_INPUT_SIZE,
-                            verbose=False
-                        )
-                        
-                        if results and len(results) > 0:
-                            for result in results:
-                                if result.boxes is not None and len(result.boxes) > 0:
-                                    for box_obj in result.boxes:
-                                        class_id = int(box_obj.cls.cpu().numpy()[0])
-                                        class_name = result.names.get(class_id, f"class_{class_id}")
-                                        confidence = float(box_obj.conf.cpu().numpy()[0])
-                                        
-                                        # Filter for violation class only
-                                        if class_name.lower() == Config.VIOLATION_CLASSES["seatbelt"].lower():
-                                            sx1, sy1, sx2, sy2 = box_obj.xyxy[0].cpu().numpy()
-                                            
-                                            # Denormalize back to original image
-                                            abs_sx1 = x1 + int(sx1)
-                                            abs_sy1 = y1 + int(sy1)
-                                            abs_sx2 = x1 + int(sx2)
-                                            abs_sy2 = y1 + int(sy2)
-                                            
-                                            violations.append({
-                                                "type": "no_seatbelt",
-                                                "box": [float(abs_sx1), float(abs_sy1), float(abs_sx2), float(abs_sy2)],
-                                                "confidence": confidence,
-                                                "vehicle_class": vehicle_class,
-                                                "vehicle_idx": vehicle_idx
-                                            })
-                    
-                    except Exception as e:
-                        continue
+        # ===== GLOBAL HELMET DETECTION =====
+        try:
+            helmet_model = self.model_manager.load_helmet()
+            # Run prediction on the FULL original image
+            helmet_results = helmet_model.predict(
+                image,
+                conf=Config.CONFIDENCE_THRESHOLDS["helmet"],
+                verbose=False
+            )
             
-            except Exception as e:
-                continue
-        
+            if helmet_results and len(helmet_results) > 0 and helmet_results[0].boxes is not None:
+                for box_obj in helmet_results[0].boxes:
+                    class_id = int(box_obj.cls.cpu().numpy()[0])
+                    class_name = helmet_results[0].names.get(class_id, f"class_{class_id}")
+                    conf = float(box_obj.conf.cpu().numpy()[0])
+                    
+                    # Filter for violation class only
+                    if class_name.lower() == Config.VIOLATION_CLASSES["helmet"].lower():
+                        # Coordinates are already absolute to the full image!
+                        hx1, hy1, hx2, hy2 = box_obj.xyxy[0].cpu().numpy()
+                        
+                        violations.append({
+                            "type": "no_helmet",
+                            "box": [float(hx1), float(hy1), float(hx2), float(hy2)],
+                            "confidence": conf,
+                            "vehicle_class": "unknown", # Global detection unlinked from specific vehicles
+                            "vehicle_idx": None
+                        })
+        except Exception as e:
+            print(f"Error in global helmet detection: {e}")
+
+        # ===== GLOBAL SEATBELT DETECTION =====
+        try:
+            seatbelt_model = self.model_manager.load_seatbelt()
+            # Run prediction on the FULL original image
+            seatbelt_results = seatbelt_model.predict(
+                image,
+                conf=Config.CONFIDENCE_THRESHOLDS["seatbelt"],
+                verbose=False
+            )
+            
+            if seatbelt_results and len(seatbelt_results) > 0 and seatbelt_results[0].boxes is not None:
+                for box_obj in seatbelt_results[0].boxes:
+                    class_id = int(box_obj.cls.cpu().numpy()[0])
+                    class_name = seatbelt_results[0].names.get(class_id, f"class_{class_id}")
+                    conf = float(box_obj.conf.cpu().numpy()[0])
+                    
+                    # Filter for violation class only
+                    if class_name.lower() == Config.VIOLATION_CLASSES["seatbelt"].lower():
+                        # Coordinates are already absolute to the full image!
+                        sx1, sy1, sx2, sy2 = box_obj.xyxy[0].cpu().numpy()
+                        
+                        violations.append({
+                            "type": "no_seatbelt",
+                            "box": [float(sx1), float(sy1), float(sx2), float(sy2)],
+                            "confidence": conf,
+                            "vehicle_class": "unknown", # Global detection unlinked from specific vehicles
+                            "vehicle_idx": None
+                        })
+        except Exception as e:
+            print(f"Error in global seatbelt detection: {e}")
+
         return violations
     
     # ============ METHOD 7: ANNOTATE IMAGE ============
@@ -471,7 +556,7 @@ class TrafficViolationPipeline:
             preprocessed_img, original_img, original_shape = self.preprocess(image)
             
             # Step 3: Detect vehicles
-            vehicle_boxes = self.detect_vehicles(preprocessed_img)
+            vehicle_boxes = self.detect_vehicles(original_img)
             
             # Step 4: Detect license plates (on cropped regions)
             plate_boxes = self.detect_license_plates(original_img, vehicle_boxes=None)

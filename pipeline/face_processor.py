@@ -15,7 +15,7 @@ class FaceRecognitionProcessor:
     def __init__(self):
         """Initialize face recognition processor"""
         self.face_db = None
-        self.similarity_threshold = 0.50  # Cosine similarity threshold for Facenet512
+        self.similarity_threshold = 0.60  # Cosine similarity threshold for Facenet512
     
     def load_face_database(self):
         """

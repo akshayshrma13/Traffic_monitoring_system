@@ -25,8 +25,8 @@ class Config:
     
     # Confidence thresholds per model
     CONFIDENCE_THRESHOLDS = {
-        "bdd100k": 0.4,
-        "uvh": 0.5,
+        "bdd100k": 0.45,
+        "uvh": 0.45,
         "license_plate": 0.4,
         "helmet": 0.4,
         "seatbelt": 0.4,
@@ -35,21 +35,22 @@ class Config:
     # ============ VEHICLE CLASS MAPPING (BDD100K) ============
     VEHICLE_CLASSES = {
         "car": 0,
-        "motorcycle": 1,
+        "bike": 1,
         "truck": 2,
         "pedestrian": 3,
         "rider": 4,
         "bus": 5,
-        "train": 6,
-        "bicycle": 7,
+        "train": 6
     }
     
     # Map for detecting 3-wheelers (if BDD100K has this class)
-    THREEWHEELER_CLASSES = ["three_wheeler", "auto", "tuk_tuk"]
+    THREEWHEELER_CLASSES = ["three_wheeler"]
+
+    UVH_TRIGGER_VEHICLES = ["mini_bus", "tempo_traveller"]
     
     # ============ VIOLATION CLASS FILTERS ============
     VIOLATION_CLASSES = {
-        "helmet": "no-helmet",           # Helmet model: filter for 'no-helmet'
+        "helmet": "Without Helmet",           # Helmet model: filter for 'no-helmet'
         "seatbelt": "person-noseatbelt",  # Seatbelt model: filter for 'person-noseatbelt'
     }
     

@@ -1,0 +1,21 @@
+{
+  "timestamp": "2026-06-18T17:55:39.314901Z",
+  "gps": [
+    20.0,
+    91.0
+  ],
+  "plates": [
+    {
+      "text": "\u56fd",
+      "confidence": 0.2464846819639206,
+      "box": [
+        289.924560546875,
+        148.44590759277344,
+        330.7095642089844,
+        167.77642822265625
+      ]
+    }
+  ],
+  "violations": [],
+  "annotated_image_path": "C:\\Users\\user\\Desktop\\Round2_flipkart_hackathon\\evidence\\2026-06-18T17-55-39.314901Z.jpg"
+}
