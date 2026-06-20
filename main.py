@@ -206,62 +206,6 @@ async def get_stats():
         raise HTTPException(status_code=500, detail=f"Internal server error: {str(e)}")
 
 
-# ============ ENDPOINT 4: FACIAL RECOGNITION (OPTIONAL) ============
-
-@app.post("/recognize-faces")
-async def recognize_faces(file: UploadFile = File(...)):
-    """
-    OPTIONAL: Facial recognition endpoint.
-    Detects faces in image and matches against face database.
-    
-    Args:
-        file: Image file (JPEG, PNG, etc.)
-    
-    Returns:
-        JSON with detected faces and identity matches + annotated image (base64)
-    
-    Note:
-        - Requires pre-populated face_database with embeddings
-        - Separate from main violation detection pipeline
-        - Called explicitly when needed
-    
-    Example:
-        POST /recognize-faces
-        Form data:
-            - file: [image file]
-    """
-    try:
-        # Read image bytes
-        image_bytes = await file.read()
-        
-        if not image_bytes:
-            raise HTTPException(status_code=400, detail="Empty image file")
-        
-        # Run facial recognition
-        result = pipeline.detect_faces(image_bytes)
-        
-        if not result["success"]:
-            raise HTTPException(
-                status_code=400,
-                detail=result.get("error", "Facial recognition failed")
-            )
-        
-        return JSONResponse(
-            status_code=200,
-            content={
-                "success": True,
-                "faces_detected": len(result["faces"]),
-                "faces": result["faces"],
-                "annotated_image_base64": result.get("annotated_image_base64", "")
-            }
-        )
-    
-    except HTTPException:
-        raise
-    except Exception as e:
-        print(f"Error in /recognize-faces: {e}")
-        raise HTTPException(status_code=500, detail=f"Internal server error: {str(e)}")
-
 
 # ============ ENDPOINT 5: API INFO ============
 

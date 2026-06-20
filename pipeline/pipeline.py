@@ -7,7 +7,7 @@ from .config import Config
 from .models import ModelManager
 from .preprocessing import preprocess_frame
 from .ocr_processor import OCRProcessor
-from .face_processor import FaceRecognitionProcessor
+
 from .utils import (
     image_bytes_to_numpy, numpy_to_jpeg_bytes, numpy_to_base64,
     denormalize_bboxes, draw_bounding_boxes, detect_3wheeler,
@@ -27,7 +27,7 @@ class TrafficViolationPipeline:
         Config.ensure_folders_exist()
         self.model_manager = ModelManager()
         self.ocr_processor = OCRProcessor()
-        self.face_processor = FaceRecognitionProcessor()
+        
         self.original_shape = None
     
     # ============ METHOD 1: INPUT VALIDATION ============
