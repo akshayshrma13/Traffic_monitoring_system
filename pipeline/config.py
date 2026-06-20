@@ -18,7 +18,7 @@ class Config:
     
     # ============ FOLDER PATHS ============
     EVIDENCE_FOLDER = os.path.join(BASE_PATH, "evidence")
-    FACE_DATABASE_FOLDER = os.path.join(BASE_PATH, "face_database")
+    
     
     # ============ MODEL INFERENCE PARAMETERS ============
     MODEL_INPUT_SIZE = 1088  # YOLO input size (1088x1088)
